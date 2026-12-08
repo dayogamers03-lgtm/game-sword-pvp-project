@@ -1,0 +1,375 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sword Battle 3D</title>
+
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  overflow:hidden;
+  background:#14243a;
+  color:white;
+  font-family:Arial,sans-serif;
+  touch-action:none;
+}
+#game {
+  position:fixed;
+  inset:0;
+}
+#hud {
+  position:fixed;
+  top:10px;
+  left:10px;
+  z-index:2;
+  background:#0009;
+  padding:10px;
+  border-radius:10px;
+  font-size:14px;
+}
+#controls {
+  position:fixed;
+  bottom:20px;
+  left:0;
+  right:0;
+  z-index:3;
+  display:flex;
+  justify-content:space-between;
+  align-items:end;
+  padding:0 20px;
+}
+.pad {
+  display:grid;
+  grid-template-columns:55px 55px 55px;
+  grid-template-rows:55px 55px;
+  gap:5px;
+}
+button {
+  border:2px solid #ffffff88;
+  border-radius:14px;
+  background:#173c65dd;
+  color:white;
+  font-size:22px;
+  font-weight:bold;
+  touch-action:none;
+}
+button:active { background:#e68b25; }
+.up { grid-column:2; }
+.left { grid-column:1; grid-row:2; }
+.down { grid-column:2; grid-row:2; }
+.right { grid-column:3; grid-row:2; }
+#attack {
+  width:85px;
+  height:85px;
+  border-radius:50%;
+  background:#a52b27;
+  font-size:17px;
+}
+#message {
+  position:fixed;
+  top:45%;
+  width:100%;
+  text-align:center;
+  font-size:26px;
+  font-weight:bold;
+  text-shadow:2px 2px 5px black;
+  pointer-events:none;
+}
+</style>
+</head>
+
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div><b>SWORD BATTLE 3D</b></div>
+  <div>Level: <span id="level">1</span></div>
+  <div>EXP: <span id="exp">0</span>/50</div>
+  <div>Koin: <span id="coins">0</span></div>
+  <div>Nyawa: <span id="hp">100</span></div>
+  <div>Musuh: <span id="enemyhp">100</span></div>
+</div>
+
+<div id="message">SWORD BATTLE 3D</div>
+
+<div id="controls">
+  <div class="pad">
+    <button class="up" data-move="forward">▲</button>
+    <button class="left" data-move="left">◀</button>
+    <button class="down" data-move="back">▼</button>
+    <button class="right" data-move="right">▶</button>
+  </div>
+  <button id="attack">SERANG</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+(() => {
+  const game = document.getElementById("game");
+  const message = document.getElementById("message");
+
+  if (!window.THREE) {
+    message.textContent = "Tidak bisa memuat 3D. Periksa internet.";
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x78b5d5);
+  scene.fog = new THREE.Fog(0x78b5d5, 25, 70);
+
+  const camera = new THREE.PerspectiveCamera(
+    65, innerWidth / innerHeight, 0.1, 100
+  );
+
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.shadowMap.enabled = true;
+  game.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xffffff,0x405060,2));
+
+  const sun = new THREE.DirectionalLight(0xffffff,2);
+  sun.position.set(8,15,8);
+  sun.castShadow = true;
+  scene.add(sun);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(100,100),
+    new THREE.MeshStandardMaterial({color:0x397b42})
+  );
+  ground.rotation.x = -Math.PI/2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const grid = new THREE.GridHelper(100,50,0x315b35,0x477c4b);
+  grid.position.y = 0.02;
+  scene.add(grid);
+
+  function makeKnight(color) {
+    const group = new THREE.Group();
+    const armor = new THREE.MeshStandardMaterial({color});
+    const dark = new THREE.MeshStandardMaterial({color:0x202b39});
+    const skin = new THREE.MeshStandardMaterial({color:0xe2b58c});
+    const silver = new THREE.MeshStandardMaterial({
+      color:0xcbd5df,
+      metalness:0.8,
+      roughness:0.25
+    });
+
+    function part(geo,mat,x,y,z) {
+      const m = new THREE.Mesh(geo,mat);
+      m.position.set(x,y,z);
+      m.castShadow = true;
+      group.add(m);
+      return m;
+    }
+
+    part(new THREE.BoxGeometry(0.8,1,0.45),armor,0,1.35,0);
+    part(new THREE.SphereGeometry(0.32,16,12),skin,0,2.1,0);
+    part(new THREE.BoxGeometry(0.72,0.25,0.5),silver,0,2.32,0);
+
+    part(new THREE.BoxGeometry(0.28,0.85,0.3),dark,-0.23,0.45,0);
+    part(new THREE.BoxGeometry(0.28,0.85,0.3),dark,0.23,0.45,0);
+
+    part(new THREE.BoxGeometry(0.25,0.9,0.3),armor,-0.58,1.4,0);
+    part(new THREE.BoxGeometry(0.25,0.9,0.3),armor,0.58,1.4,0);
+
+    const sword = new THREE.Group();
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12,1.2,0.08),silver
+    );
+    blade.position.y = 0.65;
+    sword.add(blade);
+
+    const handle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3,0.12,0.16),dark
+    );
+    handle.position.y = 0.05;
+    sword.add(handle);
+
+    sword.position.set(0.72,1.25,0);
+    group.add(sword);
+    group.userData.sword = sword;
+
+    scene.add(group);
+    return group;
+  }
+
+  const player = makeKnight(0x176be0);
+  const enemy = makeKnight(0xc52d2d);
+
+  player.position.set(0,0,5);
+  enemy.position.set(0,0,-5);
+
+  let hp = 100;
+  let enemyHP = 100;
+  let exp = 0;
+  let level = 1;
+  let coins = 0;
+  let attacking = false;
+  let attackTime = 0;
+  let enemyCooldown = 0;
+  let gameOver = false;
+
+  const keys = {
+    forward:false,back:false,left:false,right:false
+  };
+
+  document.querySelectorAll("[data-move]").forEach(button => {
+    const key = button.dataset.move;
+    button.addEventListener("pointerdown",e => {
+      e.preventDefault();
+      keys[key] = true;
+    });
+    ["pointerup","pointercancel","pointerleave"].forEach(type => {
+      button.addEventListener(type,() => keys[key] = false);
+    });
+  });
+
+  function attack() {
+    if (gameOver || attacking) return;
+    attacking = true;
+    attackTime = 0.35;
+
+    const distance = player.position.distanceTo(enemy.position);
+    if (distance < 3.2) {
+      enemyHP -= 25 + level * 2;
+      if (enemyHP <= 0) win();
+    }
+    updateHUD();
+  }
+
+  document.getElementById("attack").addEventListener("pointerdown",e => {
+    e.preventDefault();
+    attack();
+  });
+
+  function updateHUD() {
+    document.getElementById("hp").textContent = Math.max(0,hp);
+    document.getElementById("enemyhp").textContent = Math.max(0,enemyHP);
+    document.getElementById("exp").textContent = exp;
+    document.getElementById("level").textContent = level;
+    document.getElementById("coins").textContent = coins;
+  }
+
+  function win() {
+    enemyHP = 0;
+    exp += 5;
+    coins += 50;
+
+    if (exp >= level * 50) {
+      exp -= level * 50;
+      level = Math.min(1000,level + 1);
+    }
+
+    message.textContent = "KAMU MENANG!";
+    gameOver = true;
+    updateHUD();
+
+    setTimeout(resetRound,1800);
+  }
+
+  function resetRound() {
+    enemyHP = 100 + (level - 1) * 15;
+    hp = 100;
+    enemy.position.set(
+      (Math.random()-0.5)*5,0,-5
+    );
+    player.position.set(0,0,5);
+    gameOver = false;
+    message.textContent = "";
+    updateHUD();
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(),0.05);
+
+    if (!gameOver) {
+      const speed = 5 * dt;
+      let dx = 0, dz = 0;
+
+      if (keys.forward) dz -= speed;
+      if (keys.back) dz += speed;
+      if (keys.left) dx -= speed;
+      if (keys.right) dx += speed;
+
+      player.position.x += dx;
+      player.position.z += dz;
+
+      player.position.x = THREE.MathUtils.clamp(
+        player.position.x,-20,20
+      );
+      player.position.z = THREE.MathUtils.clamp(
+        player.position.z,-20,20
+      );
+
+      const distance = player.position.distanceTo(enemy.position);
+
+      enemy.lookAt(player.position.x,0,player.position.z);
+
+      if (distance > 1.8) {
+        enemy.position.x +=
+          (player.position.x-enemy.position.x)*dt*0.5;
+        enemy.position.z +=
+          (player.position.z-enemy.position.z)*dt*0.5;
+      } else {
+        enemyCooldown -= dt;
+        if (enemyCooldown <= 0) {
+          hp -= 10 + level;
+          enemyCooldown = 1.2;
+          updateHUD();
+          if (hp <= 0) {
+            hp = 0;
+            gameOver = true;
+            message.textContent = "KAMU KALAH!";
+            updateHUD();
+            setTimeout(resetRound,1800);
+          }
+        }
+      }
+
+      if (attacking) {
+        attackTime -= dt;
+        player.userData.sword.rotation.z =
+          -Math.sin((0.35-attackTime)*8)*1.4;
+        if (attackTime <= 0) {
+          attacking = false;
+          player.userData.sword.rotation.z = 0;
+        }
+      }
+    }
+
+    const target = new THREE.Vector3(
+      player.position.x,5,player.position.z+8
+    );
+    camera.position.lerp(target,0.08);
+    camera.lookAt(
+      player.position.x,1,player.position.z-2
+    );
+
+    renderer.render(scene,camera);
+  }
+
+  const clock = new THREE.Clock();
+
+  camera.position.set(0,5,13);
+  camera.lookAt(0,1,0);
+  updateHUD();
+  message.textContent = "";
+  animate();
+
+  addEventListener("resize",() => {
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+})();
+</script>
+</body>
+</html>
