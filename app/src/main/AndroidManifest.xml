@@ -1,12 +1,13 @@
-
+ 
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:allowBackup="false"
         android:label="Sword Battle 3D"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true">
 
@@ -21,5 +22,7 @@
             </intent-filter>
 
         </activity>
+
     </application>
+
 </manifest>
