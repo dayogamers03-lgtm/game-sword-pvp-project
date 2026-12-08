@@ -1,18 +1,21 @@
 
 package com.swordbattle.game
 
+import android.app.Activity
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.ComponentActivity
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
 
     private lateinit var gameView: WebView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        window.decorView.systemUiVisibility =
+            (4 or 1024 or 4096 or 512 or 2)
 
         gameView = WebView(this)
 
@@ -25,7 +28,6 @@ class MainActivity : ComponentActivity() {
         gameView.webChromeClient = WebChromeClient()
 
         setContentView(gameView)
-
         gameView.loadUrl("file:///android_asset/index.html")
     }
 
